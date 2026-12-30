@@ -6,7 +6,7 @@ import { isAdmin } from "../middleware/isAdmin.middleware.js";
 
 const sportRouter = Router();
 
-sportRouter.post("/", logInAuth, isAdmin, createSport);
+sportRouter.post("/create", logInAuth, isAdmin, createSport);
 
 sportRouter.put("/:id", logInAuth, isAdmin, updateSport);
 

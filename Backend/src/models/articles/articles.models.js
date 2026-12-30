@@ -43,7 +43,16 @@ const articleSchema = new mongoose.Schema(
             enum: ["draft", "published"],
             default: "draft",
         },
-        publishedAt: Date,
+
+        isActive: {
+            type: Boolean,
+            default: true
+        },
+        updatedBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+        }
+        // publishedAt: Date,
     },
     { timestamps: true }
 );
