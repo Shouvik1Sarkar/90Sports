@@ -9,6 +9,7 @@ import globalError from "./middleware/globalError.middleware.js";
 import authRouter from "./routes/auth.routes.js";
 import userRouter from "./routes/user.routes.js";
 import adminRouter from "./routes/admins.routes.js";
+import sportRouter from "./routes/sports.routes.js";
 
 
 
@@ -44,6 +45,7 @@ app.get("/", asyncHandler(async (req, res) => {
 app.use("/api/v1/auth", authRouter);
 app.use("/api/v1/user", userRouter);
 app.use("/api/v1/admin", adminRouter);
+app.use("/api/v1/sports", sportRouter);
 
 
 app.use(globalError);
