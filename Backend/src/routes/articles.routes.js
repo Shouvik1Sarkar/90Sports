@@ -3,7 +3,7 @@
 
 import { Router } from "express";
 import logInAuth from "../middleware/logInAuth.middleware.js";
-import { activateDeactivateArticle, createArticle, getArticleBySlug, getArticles, updateArticle } from "../controllers/article.controllers.js";
+import { activateDeactivateArticle, createArticle, getAllArticlesOfMine, getAllDraftArticles, getArticleById, getArticleBySlug, getArticles, publishUnPublishArticle, updateArticle } from "../controllers/article.controllers.js";
 import { isAdmin } from "../middleware/isAdmin.middleware.js";
 
 
@@ -14,6 +14,10 @@ articleRouter.get("/get-articles", getArticles);
 articleRouter.get("/article/:slug", getArticleBySlug);
 articleRouter.put("/update-article/:id", logInAuth, updateArticle);
 articleRouter.put("/activate-deactivate/:id", logInAuth, isAdmin, activateDeactivateArticle);
+articleRouter.put("/publish-unpublish/:id", logInAuth, isAdmin, publishUnPublishArticle);
+articleRouter.get("/get/:id", logInAuth, isAdmin, getArticleById);
+articleRouter.get("/draft-articles", logInAuth, isAdmin, getAllDraftArticles);
+articleRouter.get("/my-articles", logInAuth, isAdmin, getAllArticlesOfMine);
 
 
 
