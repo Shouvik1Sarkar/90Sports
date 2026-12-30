@@ -22,8 +22,10 @@ import { User } from "../models/user/user.models.js";
 // publishArticle: draft → published   
 // unpublishArticle: back to draft
 // getAllArticlesAdmin: includes drafts
-// getArticleById: loads a draft into the edit form
+// getArticleById:loads a draft into the edit form
 
+
+// create articles ************************
 export const createArticle = asyncHandler(async (req, res) => {
     const user = req.user;
 
@@ -33,8 +35,13 @@ export const createArticle = asyncHandler(async (req, res) => {
 
     const { title, content, sport, excerpt } = req.body;
 
+    if (!title || !content || !sport) {
+        throw new ApiError(400, "Title, content and sport are required");
+    }
+
     const slug = sport.toLowerCase().replace(/\s+/g, "-");
-    const findSport = await Sport.findOne({ slug });
+
+    const findSport = await Sport.findOne({ slug, isActive: true });
 
     if (!findSport) {
         throw new ApiError(404, "Sport not found");
@@ -65,6 +72,8 @@ export const createArticle = asyncHandler(async (req, res) => {
 
 })
 
+
+// get articles *************************
 export const getArticles = asyncHandler(async (req, res) => {
 
     const filter = {
@@ -85,15 +94,21 @@ export const getArticles = asyncHandler(async (req, res) => {
     const page = Math.max(parseInt(req.query.page) || 1, 1);
     const limit = Math.min(Math.max(parseInt(req.query.limit) || 10, 1), 50);
     const skip = (page - 1) * limit;
+    const total = await Article.countDocuments(filter);
+    const totalPages = Math.ceil(total / limit);
 
-
-    const articles = await Article.find(filter)
+    const articles = await Article.find(filter).select("-content")
         .sort({ publishedAt: -1 })
         .skip(skip)
         .limit(limit)
-        .populate([{ path: "author", select: "name" }, { path: "sport", select: "name" }]);
+        .populate([{ path: "author", select: "name" }, { path: "sport", select: "name slug" }]);
 
-    return res.status(200).json(new ApiResponse(200, articles, "All the articles."))
+
+
+    return res.status(200).json(new ApiResponse(200, {
+        articles, page,
+        limit, total, totalPages
+    }, "All the articles."))
 
 
 })
@@ -112,7 +127,7 @@ export const getArticleBySlug = asyncHandler(async (req, res) => {
         isActive: true,
     })
         .populate("author", "name")
-        .populate("sport", "name slug");;
+        .populate("sport", "name slug");
 
     if (!article) {
         throw new ApiError(404, "Article not found.")
@@ -120,6 +135,76 @@ export const getArticleBySlug = asyncHandler(async (req, res) => {
 
     return res.status(200).json(new ApiResponse(200, article, "Article here"));
 })
+
+export const getArticleById = asyncHandler(async (req, res) => {
+    const { id } = req.params;
+
+    if (!mongoose.isValidObjectId(id)) {
+        throw new ApiError(400, "Not a valid id.");
+    }
+
+    const article = await Article.findById(id);
+    if (!article) {
+        throw new ApiError(404, "Article not found.");
+    }
+
+    const isAuthor = article.author.equals(req.user._id);
+    const isSuperAdmin = req.user.role === USER_ROLES.SUPER_ADMIN;
+    const isHidden = !article.isActive || article.status == "draft";
+
+    if (isHidden && !isAuthor && !isSuperAdmin) {
+        throw new ApiError(403, "Not allowed to view this article.");
+    }
+
+    const value = await article.populate([{ "path": "sport", select: "name" }, { "path": "author", select: "name" }, { "path": "updatedBy", select: "name" }])
+
+    return res.status(200).json(new ApiResponse(200, value, "Article here"));
+});
+
+export const getAllDraftArticles = asyncHandler(async (req, res) => {
+    const filter = { status: "draft", isActive: true };
+
+    if (req.user.role !== USER_ROLES.SUPER_ADMIN) {
+        filter.author = req.user._id;
+    }
+
+    const articles = await Article.find(filter)
+        .sort({ updatedAt: -1 })
+        .populate("sport", "name")
+        .populate("author", "name")
+        .populate("updatedBy", "name");
+
+    return res.status(200).json(new ApiResponse(200, articles, "Draft articles"));
+});
+
+export const getAllArticlesOfMine = asyncHandler(async (req, res) => {
+    const user = req.user;
+    if (!user) {
+        throw new ApiError(401, "User not logged in.")
+    }
+
+    const page = Math.max(parseInt(req.query.page) || 1, 1);
+    const limit = Math.min(Math.max(parseInt(req.query.limit) || 10, 1), 50);
+    const skip = (page - 1) * limit;
+    const total = await Article.countDocuments({ author: user._id });
+    const totalPages = Math.ceil(total / limit);
+
+    const articles = await Article.find({ author: user._id }).select("-content")
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .populate([{ path: "author", select: "name" }, { path: "sport", select: "name" }]);
+
+    return res.status(200).json(new ApiResponse(200, {
+        articles, page,
+        limit,
+        total,
+        totalPages
+    }, "All the articles."))
+})
+
+
+// update articles *******************
 
 export const updateArticle = asyncHandler(async (req, res) => {
 
@@ -146,7 +231,7 @@ export const updateArticle = asyncHandler(async (req, res) => {
 
     if (!isAuthor && !isSuperAdmin) {
 
-        throw new ApiError(403, "Only Author and Super Admin can update the author.")
+        throw new ApiError(403, "Only Author and Super Admin can update the article.")
 
     }
 
@@ -155,7 +240,7 @@ export const updateArticle = asyncHandler(async (req, res) => {
 
     if (title) article.title = title;
     if (content) article.content = content;
-    if (excerpt) article.excerpt = excerpt;
+    if (excerpt !== undefined) article.excerpt = excerpt;
 
     article.updatedBy = user._id;
 
@@ -175,6 +260,9 @@ export const updateArticle = asyncHandler(async (req, res) => {
 
 
 })
+
+
+// activate deactivate articles *******************
 
 export const activateDeactivateArticle = asyncHandler(async (req, res) => {
     const user = req.user;
@@ -204,7 +292,9 @@ export const activateDeactivateArticle = asyncHandler(async (req, res) => {
         throw new ApiError(403, "Only Author and Super Admin can activate or deactivate the article.")
     }
 
-    article.isActive = article.isActive == true ? false : true;
+    const { isActive } = req.body;
+    if (typeof isActive !== "boolean") throw new ApiError(400, "isActive must be true or false");
+    article.isActive = isActive;
 
     await article.save();
 
@@ -212,6 +302,9 @@ export const activateDeactivateArticle = asyncHandler(async (req, res) => {
 
     return res.status(200).json(new ApiResponse(200, null, answer));
 });
+
+
+// publish unpublish articles *******************
 
 export const publishUnPublishArticle = asyncHandler(async (req, res) => {
     const user = req.user;
@@ -238,83 +331,19 @@ export const publishUnPublishArticle = asyncHandler(async (req, res) => {
     const isSuperAdmin = req.user.role === USER_ROLES.SUPER_ADMIN;
 
     if (!isAuthor && !isSuperAdmin) {
-        throw new ApiError(403, "Only Author and Super Admin can activate or deactivate the article.")
+        throw new ApiError(403, "Only Author and Super Admin can publish or draft the article.")
     }
 
-    article.status = article.status == "draft" ? "published" : "draft";
-
+    const { status } = req.body;
+    if (!["draft", "published"].includes(status)) throw new ApiError(400, "Invalid status");
+    if (status === "published" && !article.isActive) {
+        throw new ApiError(400, "Activate the article first");
+    }
+    article.status = status;
     await article.save();
-
     const message = article.status == "draft" ? "un-published" : "published"
 
     return res.status(200).json(new ApiResponse(200, null, message));
-})
-
-export const getArticleById = asyncHandler(async (req, res) => {
-    const { id } = req.params;
-
-    if (!mongoose.isValidObjectId(id)) {
-        throw new ApiError(400, "Not a valid id.");
-    }
-
-    const article = await Article.findById(id);
-    if (!article) {
-        throw new ApiError(404, "Article not found.");
-    }
-
-    const isAuthor = article.author.equals(req.user._id);
-    const isSuperAdmin = req.user.role === USER_ROLES.SUPER_ADMIN;
-    const isHidden = !article.isActive;
-
-    if (isHidden && !isAuthor && !isSuperAdmin) {
-        throw new ApiError(403, "Not allowed to view this article.");
-    }
-
-    const value = await article.populate([{ "path": "sport", select: "name" }, { "path": "author", select: "name" }, { "path": "updatedBy", select: "name" }])
-
-    return res.status(200).json(new ApiResponse(200, value, "Article here"));
-});
-
-export const getAllDraftArticles = asyncHandler(async (req, res) => {
-
-
-    const articles = await Article.find({ status: "draft", isActive: true });
-
-    if (!articles) {
-        throw new ApiError(404, "Article not found.");
-    }
-
-    const val = await Promise.all
-        (
-            articles.map((e) => {
-                return e.populate([{ "path": "sport", select: "name" }, { "path": "author", select: "name" }, { "path": "updatedBy", select: "name" }])
-            })
-        )
-    console.log("value", val)
-
-
-    return res.status(200).json(new ApiResponse(200, articles, "Article here"));
-});
-
-
-export const getAllArticlesOfMine = asyncHandler(async (req, res) => {
-    const user = req.user;
-    if (!user) {
-        throw new ApiError(401, "User not logged in.")
-    }
-
-    const page = Math.max(parseInt(req.query.page) || 1, 1);
-    const limit = Math.min(Math.max(parseInt(req.query.limit) || 10, 1), 50);
-    const skip = (page - 1) * limit;
-
-
-    const articles = await Article.find({ author: user._id })
-        .sort({ publishedAt: -1 })
-        .skip(skip)
-        .limit(limit)
-        .populate([{ path: "author", select: "name" }, { path: "sport", select: "name" }]);
-
-    return res.status(200).json(new ApiResponse(200, articles, "All the articles."))
 })
 
 // export const saveContent = asyncHandler(async (req, res) => {
