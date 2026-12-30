@@ -20,6 +20,11 @@ const sportSchema = new mongoose.Schema(
             type: Boolean,
             default: true
         },
+
+        description: {
+            type: String,
+            trim: true
+        }
     },
     {
         timestamps: true
