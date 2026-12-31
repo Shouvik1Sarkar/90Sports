@@ -17,8 +17,8 @@ postRouter.post("/create", logInAuth, isAdmin, createPost);
 postRouter.get("/sport-post", getSportPosts);
 postRouter.get("/sport-post-inactive", logInAuth, isAdmin, getSportPostsInactive);
 postRouter.get("/:id", getPostById);
-postRouter.put("/activate-deactivate/:id", logInAuth, isAdmin, activeInactivePost);
-postRouter.patch("/update-content/:id", logInAuth, isAdmin, updateContent);
+postRouter.patch("/activate-deactivate/:id", logInAuth, isAdmin, activeInactivePost);
+postRouter.patch("/:id", logInAuth, isAdmin, updateContent);
 
 
 
