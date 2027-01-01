@@ -67,7 +67,8 @@ export const votePost = asyncHandler(async (req, res) => {
 
     return res.status(200).json(new ApiResponse(200, val, "Vote recorded."));
 
-})
+});
+
 export const voteComment = asyncHandler(async (req, res) => {
     const user = req.user;
 
