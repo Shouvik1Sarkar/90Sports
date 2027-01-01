@@ -1,51 +1,40 @@
 import multer from "multer";
-import path from "path";
-import fs from "fs";
-// Disk storage configuration
+import fs from "node:fs";
+import path from "node:path";
+import { ApiError } from "../utils/ApiError.js"; // use your actual path
 
-const uploadDir = "./uploads";
+const uploadDir = path.resolve("uploads");
+fs.mkdirSync(uploadDir, { recursive: true });
 
-if (!fs.existsSync(uploadDir)) {
-    fs.mkdirSync(uploadDir, { recursive: true });
-}
-const storage = multer.diskStorage({
-    destination: function (req, file, cb) {
-        cb(null, uploadDir);
-    },
-
-    filename: function (req, file, cb) {
-        const uniqueName = Date.now() + "-" + Math.round(Math.random() * 1e9);
-
-
-        cb(null, uniqueName + file.originalname);
-    },
-});
-
-// File filter
-const fileFilter = (req, file, cb) => {
-    const allowedTypes = [
-        "application/pdf",
-        "application/msword",
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        "text/plain",
-    ];
-
-    if (allowedTypes.includes(file.mimetype)) {
-        cb(null, true);
-    } else {
-        cb(new Error("Only PDF, DOC, DOCX and TXT files are allowed."), false);
-    }
+const extensions = {
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
 };
-// console.log("upload passed1");
-// Multer middleware
-export const upload_file = multer({
-    storage,
 
-    limits: {
-        fileSize: 10 * 1024 * 1024, // 10 MB
+const upload = multer({
+    storage: multer.diskStorage({
+        destination: (req, file, cb) => cb(null, uploadDir),
+        filename: (req, file, cb) => {
+            const unique = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
+            cb(null, unique + extensions[file.mimetype]);
+        },
+    }),
+    limits: { fileSize: 5 * 1024 * 1024, files: 1 }, // 5 MB
+    fileFilter: (req, file, cb) => {
+        if (Object.hasOwn(extensions, file.mimetype)) return cb(null, true);
+        cb(new ApiError(400, "Only JPG, PNG and WebP images are allowed."));
     },
-
-    fileFilter,
 });
+
+// delete the temp file when the request ends, whether it succeeded or failed
+const removeTempFile = (req, res, next) => {
+    if (req.file) {
+        res.once("close", () => fs.unlink(req.file.path, () => { }));
+    }
+    next();
+};
+
+export const uploadImage = (field) => [upload.single(field), removeTempFile];
 
 console.log("upload passed2");
