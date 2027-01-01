@@ -5,10 +5,26 @@ const { ObjectId } = mongoose.Schema.Types;
 
 const voteSchema = new mongoose.Schema(
     {
-        user: { type: ObjectId, ref: "User", required: true },
-        targetType: { type: String, enum: ["Post", "Comment"], required: true },
-        targetId: { type: ObjectId, required: true, refPath: "targetType" },
-        value: { type: Number, enum: [1, -1], required: true },
+        user: {
+            type: ObjectId,
+            ref: "User",
+            required: true
+        },
+        targetType: {
+            type: String,
+            enum: ["Post", "Comment"],
+            required: true
+        },
+        targetId: {
+            type: ObjectId,
+            required: true,
+            refPath: "targetType"
+        },
+        value: {
+            type: Number,
+            enum: [1, -1],
+            required: true
+        },
     },
     { timestamps: true }
 );

@@ -13,6 +13,7 @@ import sportRouter from "./routes/sports.routes.js";
 import articleRouter from "./routes/articles.routes.js";
 import postRouter from "./routes/post.routes.js";
 import commentRoutes from "./routes/comments.routes.js";
+import voteRouter from "./routes/vote.routes.js";
 
 
 
@@ -52,6 +53,7 @@ app.use("/api/v1/sports", sportRouter);
 app.use("/api/v1/articles", articleRouter);
 app.use("/api/v1/posts", postRouter);
 app.use("/api/v1/comment", commentRoutes);
+app.use("/api/v1/vote", voteRouter);
 
 
 app.use(globalError);
