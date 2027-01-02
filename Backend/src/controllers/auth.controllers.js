@@ -3,90 +3,65 @@ import { otpEmailQueue, passwordOtpEmailQueue } from "../queues/queue.queues.js"
 import ApiError from "../utils/ApiError.utils.js";
 import ApiResponse from "../utils/ApiResponse.utils.js";
 import asyncHandler from "../utils/AsyncHandler.utils.js";
+import { uploadToCloudinary } from "../utils/cloudinary.utils.js";
 import { send_email, send_verification_otp } from "../utils/email.utils.js";
 import logger from "../utils/logger.utils.js";
 
 import crypto from "crypto";
 
 export const registerUser = asyncHandler(async (req, res) => {
-
     const { name, username, email, password } = req.body;
 
-    if ([name, username, email, password].some(field => !field.trim())) {
-        return res.status(400).json(new ApiResponse(400, null, "All fields are required"));
+    // 1. check the fields
+    if ([name, username, email, password].some((field) => !field?.trim())) {
+        throw new ApiError(400, "All fields are required");
     }
 
+    // 2. check the user doesn't already exist
     const existingUser = await User.findOne({
-        $or: [
-            { email },
-            { username }
-        ]
+        $or: [{ email }, { username }],
     });
     if (existingUser) {
-        throw new ApiError(400, "User with this email or username already exists");
+        throw new ApiError(409, "User with this email or username already exists");
     }
 
-    const user = await User.create(
-        {
+    // 3. upload the avatar, if one was sent
+    let result;
+    if (req.file) {
+        result = await uploadToCloudinary(req.file.path, "avatars");
+    }
+
+    // 4. create the user and queue the email
+    let user;
+    try {
+        user = await User.create({
             name,
             username,
             email,
-            password
+            password,
+            avatar: result?.secure_url,
+            avatarPublicId: result?.public_id,
         });
 
-    if (!user) {
-        throw new ApiError(500, "Failed to create user");
-    }
+        const emailVerificationToken = user.getEmailVerificationToken();
+        await user.save({ validateBeforeSave: false });
 
-    const emailVerificationToken = user.getEmailVerificationToken();
-
-    if (!emailVerificationToken) {
-        throw new ApiError(500, "Failed to generate email verification token");
-    }
-    logger.info({ emailVerificationToken }, "Email verification token:");
-
-    await user.save({ validateBeforeSave: false });
-
-    logger.info({ user }, "User created successfully:");
-
-    // try {
-    //     await send_email({
-    //         email: user.email,
-    //         subject: "Email Verification",
-    //         mailGenContent: send_verification_otp(user.username, emailVerificationToken)
-    //     });
-    // } catch (error) {
-    //     await user.deleteOne();
-    //     logger.error({ err: error }, "Error while sending verification email:");
-    // }
-
-    try {
-
-
-        await otpEmailQueue
-            .add(
-                // "send-verification-otp",
-                "send-otp-email",
-                {
-                    email,
-                    fullName: user.name,
-                    otp: emailVerificationToken
-                }
-            );
-
-        logger.info("Job added to OTP email queue successfully");
-
+        await otpEmailQueue.add("send-otp-email", {
+            email: user.email,
+            fullName: user.name,
+            otp: emailVerificationToken,
+        });
     } catch (error) {
-        logger.error({ err: error }, "Error while adding job to OTP email queue:");
-        await user.deleteOne();
-        throw new ApiError(404, "Emailsending failed", error);
+        // something failed, so undo what was already done
+        if (user) await user.deleteOne();
+        if (result) await deleteFromCloudinary(result.public_id).catch(() => { });
+        throw error;
     }
 
-
-
-    return res.status(200).json(new ApiResponse(200, null, "User registered successfully"));
-
-})
+    return res
+        .status(201)
+        .json(new ApiResponse(201, user, "User registered successfully"));
+});
 
 export const verify_email = asyncHandler(async (req, res) => {
     const { otp } = req.body

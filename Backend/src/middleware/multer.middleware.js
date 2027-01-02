@@ -1,7 +1,7 @@
 import multer from "multer";
 import fs from "node:fs";
 import path from "node:path";
-import { ApiError } from "../utils/ApiError.js"; // use your actual path
+import ApiError from "../utils/ApiError.utils.js";
 
 const uploadDir = path.resolve("uploads");
 fs.mkdirSync(uploadDir, { recursive: true });
@@ -12,7 +12,7 @@ const extensions = {
     "image/webp": ".webp",
 };
 
-const upload = multer({
+export const upload = multer({
     storage: multer.diskStorage({
         destination: (req, file, cb) => cb(null, uploadDir),
         filename: (req, file, cb) => {

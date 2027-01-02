@@ -74,6 +74,9 @@ const userSchema = new mongoose.Schema(
         avatar: {
             type: String
         },
+        avatarPublicId: {
+            type: String
+        },
         bio: {
             type: String,
             trim: true,

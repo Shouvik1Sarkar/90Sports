@@ -9,6 +9,8 @@ import { Router } from "express";
 import logInAuth from "../middleware/logInAuth.middleware.js";
 import { isAdmin } from "../middleware/isAdmin.middleware.js";
 import { createComment, deleteComment, editComment, getAllComments, getAllReplyComments } from "../controllers/comments.controllers.js";
+import { updateAvatar } from "../controllers/user.controllers.js";
+import { uploadImage } from "../middleware/multer.middleware.js";
 
 
 const commentRoutes = Router();

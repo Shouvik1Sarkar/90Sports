@@ -1,10 +1,11 @@
 import { Router } from "express";
 import { changePassword, forgotPassword, logIn, logout, registerUser, resend_verification_mail, resetPassword, verify_email, validateForgottenPassword } from "../controllers/auth.controllers.js";
 import logInAuth from "../middleware/logInAuth.middleware.js";
+import { uploadImage } from "../middleware/multer.middleware.js";
 
 const authRouter = Router();
 
-authRouter.post("/register", registerUser);
+authRouter.post("/register", uploadImage("avatar"), registerUser);
 authRouter.post("/verify-email", verify_email);
 authRouter.post("/resend-verification-mail", resend_verification_mail);
 authRouter.post("/log-in", logIn);
